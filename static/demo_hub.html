@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PortStow · 三系统交互式教学演示</title>
+  <style>
+    :root {
+      --bar-bg: #0f172a;
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f1f5f9;
+      --primary: #0284c7;
+      --primary-light: #38bdf8;
+      --font: "Inter", "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: var(--font); background: #020617; color: var(--text); overflow: hidden; }
+
+    .stage-shell { height: 100vh; display: flex; flex-direction: column; }
+
+    .stage-topbar {
+      height: 48px;
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+
+    .grp { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-right: 4px;
+    }
+    .brand-dot {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: #fff;
+    }
+
+    .tab-btn {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.78);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tab-btn:hover { background: #1e293b; color: #fff; }
+    .tab-btn.active { background: var(--primary); border-color: var(--primary-light); color: #fff; }
+
+    .live-status {
+      font-size: 11.5px;
+      color: #7dd3fc;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 4px 11px;
+      border-radius: 999px;
+      max-width: 340px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-shell">
+    <header class="stage-topbar">
+      <div class="grp">
+        <span class="brand-chip"><span class="brand-dot">PS</span>新手教学演示</span>
+        <button type="button" class="tab-btn active" data-app="studio">① PortStow Studio 主台</button>
+        <button type="button" class="tab-btn" data-app="tos">② 原 TOS 后台</button>
+        <button type="button" class="tab-btn" data-app="legacy">③ 旧版 3D 工作台</button>
+      </div>
+
+      <div class="grp">
+        <span class="live-status" id="stageStatus">正在载入新手引导...</span>
+      </div>
+
+      <div class="grp">
+        <button type="button" class="tab-btn" id="btnRestart">↺ 重启引导</button>
+        <button type="button" class="tab-btn" id="btnFree">自由操作</button>
+        <button type="button" class="tab-btn" id="btnFull">⛶ 全屏</button>
+        <a class="tab-btn" id="btnPopout" href="/studio?demo=1" target="_blank">↗ 独立窗口</a>
+      </div>
+    </header>
+
+    <iframe id="stageFrame" class="stage-frame" src="about:blank" title="PortStow 交互式教学演示"></iframe>
+  </div>
+
+  <script>
+    (function () {
+      const URLS = { studio: '/studio', tos: '/tos', legacy: '/legacy' };
+      const LABELS = { studio: 'PortStow Studio 主台', tos: '原 TOS 后台', legacy: '旧版 3D 工作台' };
+
+      let currentApp = 'studio';
+      const frame = document.getElementById('stageFrame');
+      const statusEl = document.getElementById('stageStatus');
+      const popoutEl = document.getElementById('btnPopout');
+
+      function send(payload) {
+        if (frame && frame.contentWindow) frame.contentWindow.postMessage(payload, '*');
+      }
+
+      function loadApp(appId, runDemo) {
+        currentApp = URLS[appId] ? appId : 'studio';
+        document.querySelectorAll('.tab-btn[data-app]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.app === currentApp);
+        });
+        const base = URLS[currentApp];
+        statusEl.textContent = '正在载入：' + LABELS[currentApp] + '...';
+        popoutEl.href = base + '?demo=1';
+        frame.src = base + (runDemo ? '?demo=1&embed=1' : '?embed=1');
+      }
+
+      document.querySelectorAll('.tab-btn[data-app]').forEach((b) => {
+        b.onclick = () => loadApp(b.dataset.app, true);
+      });
+
+      document.getElementById('btnRestart').onclick = () => send({ type: 'PST_CMD_START', step: 0 });
+      document.getElementById('btnFree').onclick = () => {
+        send({ type: 'PST_CMD_STOP' });
+        statusEl.textContent = LABELS[currentApp] + ' · 自由操作模式';
+      };
+      document.getElementById('btnFull').onclick = () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      };
+
+      window.addEventListener('message', (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'PST_STEP_UPDATE') {
+          statusEl.textContent = `${LABELS[msg.appId] || ''} · 第 ${msg.step}/${msg.total} 步：${msg.title}`;
+        }
+      });
+
+      const q = new URLSearchParams(window.location.search || '');
+      const initApp = (q.get('app') && URLS[q.get('app')]) ? q.get('app') : 'studio';
+      loadApp(initApp, q.get('demo') !== '0');
+    })();
+  </script>
+</body>
+</html>
